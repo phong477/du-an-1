@@ -1,0 +1,2051 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Geometry Dash Neon Edition</title>
+    <style>
+        :root {
+            --neon-cyan: #00f2fe;
+            --neon-pink: #ff007f;
+            --neon-green: #39ff14;
+            --neon-yellow: #fffb00;
+            --neon-purple: #bd00ff;
+            --dark-bg: #0a0b10;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 15px;
+            background-color: var(--dark-bg);
+            color: #ffffff;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow-y: auto; /* Cho phép cuộn toàn trang nếu màn hình quá bé */
+        }
+
+        /* Lớp ẩn toàn cục sửa lỗi giao diện hiển thị đè */
+        .hidden {
+            display: none !important;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            aspect-ratio: 16 / 9;
+            background: #0d0e15;
+            border: 3px solid rgba(0, 242, 254, 0.3);
+            border-radius: 12px;
+            box-shadow: 0 0 30px rgba(0, 242, 254, 0.15);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* HUD & UI Overlays */
+        .hud {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            text-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+            z-index: 5;
+        }
+
+        .hud-left {
+            font-size: clamp(11px, 1.8vw, 15px);
+            color: var(--neon-cyan);
+        }
+
+        .hud-center {
+            font-size: clamp(11px, 1.8vw, 15px);
+            color: var(--neon-yellow);
+            display: flex;
+            gap: 10px;
+        }
+
+        .hud-right {
+            font-size: clamp(11px, 1.8vw, 15px);
+            color: var(--neon-pink);
+        }
+
+        /* Progress Bar */
+        #progress-container {
+            position: absolute;
+            top: 45px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 30%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            z-index: 5;
+        }
+
+        #progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-green));
+            box-shadow: 0 0 10px var(--neon-cyan);
+            transition: width 0.1s ease;
+        }
+
+        /* Screens & Overlays */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 11, 16, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start; /* Sắp xếp từ trên xuống dưới để hỗ trợ cuộn dọc */
+            z-index: 10;
+            transition: opacity 0.3s ease;
+            padding: 30px 20px;
+            overflow-y: auto; /* KÍCH HOẠT CUỘN CHUỘT DỌC CHO MENU */
+            scrollbar-width: thin;
+            scrollbar-color: var(--neon-cyan) rgba(255, 255, 255, 0.05);
+        }
+
+        /* Tùy chỉnh thanh cuộn Neon cho Chrome, Safari và Edge */
+        .overlay::-webkit-scrollbar {
+            width: 6px;
+        }
+        .overlay::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.01);
+            border-radius: 3px;
+        }
+        .overlay::-webkit-scrollbar-thumb {
+            background: var(--neon-cyan);
+            border-radius: 3px;
+            box-shadow: 0 0 10px var(--neon-cyan);
+        }
+
+        h1 {
+            font-size: clamp(24px, 4.5vw, 44px);
+            margin: 0 0 5px 0;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-align: center;
+        }
+
+        .title-neon {
+            color: var(--neon-cyan);
+            text-shadow: 0 0 15px var(--neon-cyan), 0 0 30px rgba(0, 242, 254, 0.5);
+        }
+
+        .death-neon {
+            color: var(--neon-pink);
+            text-shadow: 0 0 15px var(--neon-pink);
+        }
+
+        .win-neon {
+            color: var(--neon-green);
+            text-shadow: 0 0 15px var(--neon-green);
+        }
+
+        p {
+            font-size: clamp(11px, 2.2vw, 15px);
+            color: #a0a5c0;
+            margin: 0 0 15px 0;
+            text-align: center;
+        }
+
+        /* Currency Menu Panel */
+        .menu-currency-bar {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(0, 242, 254, 0.2);
+            padding: 8px 16px;
+            border-radius: 20px;
+            display: flex;
+            gap: 15px;
+            font-weight: bold;
+            font-size: clamp(12px, 2vw, 15px);
+            margin-bottom: 15px;
+            box-shadow: 0 0 10px rgba(0, 242, 254, 0.1);
+            flex-shrink: 0;
+        }
+
+        /* Buttons Style */
+        .btn {
+            background: transparent;
+            border: 2px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            padding: 10px 24px;
+            font-size: clamp(12px, 2.2vw, 16px);
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 0 12px rgba(0, 242, 254, 0.2);
+            outline: none;
+            margin: 5px;
+            flex-shrink: 0;
+        }
+
+        .btn:hover {
+            background: var(--neon-cyan);
+            color: #000;
+            box-shadow: 0 0 20px var(--neon-cyan);
+            transform: scale(1.05);
+        }
+
+        .btn-pink {
+            border-color: var(--neon-pink);
+            color: var(--neon-pink);
+            box-shadow: 0 0 12px rgba(255, 0, 127, 0.2);
+        }
+
+        .btn-pink:hover {
+            background: var(--neon-pink);
+            color: #000;
+            box-shadow: 0 0 20px var(--neon-pink);
+        }
+
+        .btn-yellow {
+            border-color: var(--neon-yellow);
+            color: var(--neon-yellow);
+            box-shadow: 0 0 12px rgba(255, 251, 0, 0.2);
+        }
+
+        .btn-yellow:hover {
+            background: var(--neon-yellow);
+            color: #000;
+            box-shadow: 0 0 20px var(--neon-yellow);
+        }
+
+        .btn-purple {
+            border-color: var(--neon-purple);
+            color: var(--neon-purple);
+            box-shadow: 0 0 12px rgba(189, 0, 255, 0.2);
+        }
+
+        .btn-purple:hover {
+            background: var(--neon-purple);
+            color: #fff;
+            box-shadow: 0 0 20px var(--neon-purple);
+        }
+
+        /* Grid for Levels */
+        .grid-levels {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            width: 100%;
+            max-width: 600px;
+            margin-bottom: 15px;
+            flex-shrink: 0;
+        }
+
+        .level-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .level-card:hover {
+            border-color: var(--neon-cyan);
+            background: rgba(0, 242, 254, 0.05);
+            transform: translateY(-3px);
+        }
+
+        .level-card.active {
+            border-color: var(--neon-green);
+            background: rgba(57, 255, 20, 0.05);
+        }
+
+        .level-name {
+            font-weight: bold;
+            font-size: clamp(12px, 2vw, 14px);
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+
+        .level-record {
+            font-size: clamp(10px, 1.8vw, 11px);
+            color: #656a8a;
+        }
+
+        /* Skins Section / Rewards Drawer */
+        .skins-container {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            width: 100%;
+            max-width: 600px;
+            margin-bottom: 25px;
+            background: rgba(255, 255, 255, 0.02);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px dashed rgba(255, 255, 255, 0.1);
+            flex-shrink: 0;
+        }
+
+        .skin-item {
+            position: relative;
+            width: 65px;
+            height: 65px;
+            border-radius: 8px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .skin-item:hover {
+            transform: scale(1.1);
+        }
+
+        .skin-item.selected {
+            border-color: var(--neon-green) !important;
+            box-shadow: 0 0 12px var(--neon-green);
+        }
+
+        .skin-item.locked {
+            border-color: #333;
+        }
+
+        .skin-preview-cube {
+            width: 30px;
+            height: 30px;
+            border-radius: 4px;
+            position: relative;
+        }
+
+        .skin-preview-eye {
+            position: absolute;
+            background: #000;
+            width: 6px;
+            height: 6px;
+            top: 6px;
+            border-radius: 1px;
+        }
+
+        .skin-preview-eye.left { right: 14px; }
+        .skin-preview-eye.right { right: 4px; }
+
+        .lock-icon {
+            position: absolute;
+            font-size: 14px;
+            background: rgba(0, 0, 0, 0.85);
+            width: 100%;
+            height: 100%;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-weight: bold;
+            pointer-events: none; /* SỬA LỖI: Click xuyên qua khóa để chọn/mua mượt mà */
+        }
+
+        .lock-cost {
+            font-size: 8px;
+            color: var(--neon-yellow);
+            margin-top: 2px;
+        }
+
+        .skin-tooltip {
+            position: absolute;
+            bottom: -35px;
+            background: #111;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 9px;
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #aaa;
+            z-index: 15;
+        }
+
+        .skin-item:hover .skin-tooltip {
+            opacity: 1;
+        }
+
+        /* LEVEL EDITOR STYLES */
+        .editor-workspace {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 700px;
+            background: rgba(15, 17, 26, 0.95);
+            border: 2px solid var(--neon-purple);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            flex-shrink: 0;
+            box-shadow: 0 0 20px rgba(189, 0, 255, 0.15);
+        }
+
+        .editor-toolbox {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 15px;
+            background: rgba(255, 255, 255, 0.02);
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .tool-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: #fff;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tool-btn:hover {
+            border-color: var(--neon-purple);
+            background: rgba(189, 0, 255, 0.05);
+        }
+
+        .tool-btn.active {
+            border-color: var(--neon-purple);
+            background: var(--neon-purple);
+            color: #fff;
+            box-shadow: 0 0 10px var(--neon-purple);
+        }
+
+        .editor-grid-container {
+            width: 100%;
+            overflow-x: auto;
+            background: #07080c;
+            border: 2px solid rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 15px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--neon-purple) rgba(255, 255, 255, 0.05);
+        }
+
+        .editor-grid-container::-webkit-scrollbar {
+            height: 8px;
+        }
+        .editor-grid-container::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.01);
+            border-radius: 4px;
+        }
+        .editor-grid-container::-webkit-scrollbar-thumb {
+            background: var(--neon-purple);
+            border-radius: 4px;
+            box-shadow: 0 0 8px var(--neon-purple);
+        }
+
+        /* Lưới vẽ map cuộn ngang */
+        .editor-grid {
+            display: grid;
+            grid-template-rows: repeat(4, 55px); /* 4 tầng độ cao vật lý */
+            grid-auto-columns: 55px; /* Chiều ngang ô cột */
+            grid-auto-flow: column;
+            gap: 4px;
+        }
+
+        .editor-cell {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px dashed rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            position: relative;
+        }
+
+        .editor-cell:hover {
+            background: rgba(189, 0, 255, 0.1);
+            border-color: var(--neon-purple);
+        }
+
+        /* Hiển thị biểu tượng tương ứng trên lưới editor */
+        .editor-cell.spike {
+            background: rgba(255, 0, 127, 0.1);
+            border: 2px solid var(--neon-pink);
+        }
+        .editor-cell.spike::after {
+            content: '▲';
+            color: var(--neon-pink);
+            text-shadow: 0 0 5px var(--neon-pink);
+        }
+
+        .editor-cell.block {
+            background: rgba(0, 242, 254, 0.1);
+            border: 2px solid var(--neon-cyan);
+        }
+        .editor-cell.block::after {
+            content: '█';
+            color: var(--neon-cyan);
+            text-shadow: 0 0 5px var(--neon-cyan);
+        }
+
+        .editor-cell.pad {
+            background: rgba(255, 251, 0, 0.1);
+            border: 2px solid var(--neon-yellow);
+        }
+        .editor-cell.pad::after {
+            content: '▰';
+            color: var(--neon-yellow);
+            text-shadow: 0 0 5px var(--neon-yellow);
+        }
+
+        /* Controls / Audio Panel */
+        #control-panel {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            z-index: 12;
+            display: flex;
+            gap: 10px;
+        }
+
+        .icon-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+
+        .icon-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: var(--neon-cyan);
+            color: var(--neon-cyan);
+        }
+
+        /* Keyboard Legend */
+        .legend {
+            margin-top: 15px;
+            font-size: clamp(11px, 2vw, 13px);
+            color: #656a8a;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- HUD Layer -->
+        <div class="hud hidden" id="game-hud">
+            <div class="hud-left" id="attempt-ui">Lượt chơi: 1</div>
+            <div class="hud-center">
+                <span>🪙 <span id="hud-gold">0</span></span>
+                <span>💎 <span id="hud-diamonds">0</span></span>
+            </div>
+            <div class="hud-right" id="percent-ui">0%</div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div id="progress-container" class="hidden">
+            <div id="progress-bar"></div>
+        </div>
+
+        <!-- Controls (Sound & Menu) -->
+        <div id="control-panel">
+            <button class="icon-btn hidden" id="btn-back-menu" title="Về Trang Chủ">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                </svg>
+            </button>
+            <button class="icon-btn" id="audio-toggle" title="Bật/Tắt Âm thanh">
+                <svg id="speaker-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Game Screen Canvas -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Home Menu Screen Overlay -->
+        <div class="overlay" id="menu-screen">
+            <h1 class="title-neon">GEOMETRY NEON</h1>
+            <p>Kiếm Vàng và Kim cương trực tiếp từ số % tiến độ bạn đạt được!</p>
+
+            <!-- Currency Menu display -->
+            <div class="menu-currency-bar">
+                <span title="Tổng số Vàng">🪙 <span id="menu-gold">0</span></span>
+                <span title="Tổng số Kim cương" style="color: var(--neon-cyan);">💎 <span id="menu-diamonds">0</span></span>
+            </div>
+
+            <!-- Level Selector Grid -->
+            <div class="grid-levels">
+                <div class="level-card active" data-map="0" id="card-map-0">
+                    <div class="level-name" style="color: var(--neon-cyan);">1. Khởi Đầu Neon</div>
+                    <div class="level-record" id="record-map-0">Kỷ lục: 0%</div>
+                </div>
+                <div class="level-card" data-map="1" id="card-map-1">
+                    <div class="level-name" style="color: var(--neon-pink);">2. Sóng Gai Nhọn</div>
+                    <div class="level-record" id="record-map-1">Kỷ lục: 0%</div>
+                </div>
+                <div class="level-card" data-map="2" id="card-map-2">
+                    <div class="level-name" style="color: var(--neon-yellow);">3. Mê Cung Khối</div>
+                    <div class="level-record" id="record-map-2">Kỷ lục: 0%</div>
+                </div>
+                <div class="level-card" data-map="3" id="card-map-3">
+                    <div class="level-name" style="color: var(--neon-green);">4. Cực Hạn Vô Tận</div>
+                    <div class="level-record" id="record-map-3">Kỷ lục: 0%</div>
+                </div>
+            </div>
+
+            <p style="margin-bottom: 5px; font-weight: bold; color: #fff; flex-shrink: 0;">🎁 KHO PHẦN THƯỞNG SKINS 🎁</p>
+            <!-- Skins Grid / Rewards Drawer -->
+            <div class="skins-container">
+                <!-- Skin 1 -->
+                <div class="skin-item selected" data-skin="cyan" id="skin-cyan-item">
+                    <div class="skin-preview-cube" style="background: var(--neon-cyan);">
+                        <div class="skin-preview-eye left"></div>
+                        <div class="skin-preview-eye right"></div>
+                    </div>
+                    <div class="skin-tooltip">Xanh Neon (Mặc định)</div>
+                </div>
+                <!-- Skin 2 -->
+                <div class="skin-item locked" data-skin="green" id="skin-green-item">
+                    <div class="skin-preview-cube" style="background: var(--neon-green);">
+                        <div class="skin-preview-eye left"></div>
+                        <div class="skin-preview-eye right"></div>
+                    </div>
+                    <div class="lock-icon" id="lock-green">
+                        <span>🔒</span>
+                        <span class="lock-cost">150 🪙</span>
+                    </div>
+                    <div class="skin-tooltip">Lục Bảo (Hoặc đạt 30%)</div>
+                </div>
+                <!-- Skin 3 -->
+                <div class="skin-item locked" data-skin="pink" id="skin-pink-item">
+                    <div class="skin-preview-cube" style="background: var(--neon-pink);">
+                        <div class="skin-preview-eye left" style="background: #fff;"></div>
+                        <div class="skin-preview-eye right" style="background: #fff;"></div>
+                    </div>
+                    <div class="lock-icon" id="lock-pink">
+                        <span>🔒</span>
+                        <span class="lock-cost">15 💎</span>
+                    </div>
+                    <div class="skin-tooltip">Thạch Anh (Hoặc đạt 60%)</div>
+                </div>
+                <!-- Skin 4 -->
+                <div class="skin-item locked" data-skin="yellow" id="skin-yellow-item">
+                    <div class="skin-preview-cube" style="background: var(--neon-yellow);">
+                        <div class="skin-preview-eye left"></div>
+                        <div class="skin-preview-eye right"></div>
+                    </div>
+                    <div class="lock-icon" id="lock-yellow">
+                        <span>🔒</span>
+                        <span class="lock-cost">50 💎</span>
+                    </div>
+                    <div class="skin-tooltip">Hoàng Kim (Hoặc đạt 100%)</div>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; width: 100%; max-width: 600px; flex-shrink: 0;">
+                <button class="btn btn-yellow" id="btn-play-game" style="flex: 1;">BẮT ĐẦU CHƠI</button>
+                <button class="btn btn-purple" id="btn-go-editor" style="flex: 1;">⚙️ TỰ TẠO MAP</button>
+            </div>
+        </div>
+
+        <!-- Level Editor Screen Overlay -->
+        <div class="overlay hidden" id="editor-screen">
+            <h1 style="color: var(--neon-purple); text-shadow: 0 0 15px var(--neon-purple);">Không Gian Sáng Tạo</h1>
+            <p>Click chọn vật thể dưới bảng rồi click lên lưới để vẽ màn chơi của riêng bạn!</p>
+
+            <div class="editor-workspace">
+                <!-- Hộp dụng cụ đặt bẫy và khối -->
+                <div class="editor-toolbox">
+                    <button class="tool-btn active" data-tool="block">
+                        <span style="color: var(--neon-cyan);">█</span> Khối Gạch
+                    </button>
+                    <button class="tool-btn" data-tool="spike">
+                        <span style="color: var(--neon-pink);">▲</span> Gai Nhọn
+                    </button>
+                    <button class="tool-btn" data-tool="pad">
+                        <span style="color: var(--neon-yellow);">▰</span> Lò Xo
+                    </button>
+                    <button class="tool-btn" data-tool="erase">
+                        <span>🧹</span> Tẩy Xóa
+                    </button>
+                </div>
+
+                <!-- Lưới vẽ thiết kế map cuộn ngang -->
+                <div class="editor-grid-container">
+                    <div class="editor-grid" id="editor-grid">
+                        <!-- Ô lưới được render tự động qua JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Bảng hướng dẫn & điều khiển -->
+                <div style="display: flex; gap: 10px; justify-content: center; width: 100%;">
+                    <button class="btn btn-yellow" id="btn-editor-play" style="flex: 1;">🚀 Chạy Thử</button>
+                    <button class="btn btn-pink" id="btn-editor-clear" style="flex: 1; border-color: #f33; color: #f33;">🗑️ Xóa Hết</button>
+                    <button class="btn" id="btn-editor-back" style="flex: 1; border-color: #656a8a; color: #656a8a;">Quay Lại</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- GameOver Overlay -->
+        <div class="overlay hidden" id="death-overlay">
+            <h1 class="death-neon">HOÀN THÀNH <span id="death-percentage">0</span>%</h1>
+            <p id="death-reward-hint">Tiếp tục luyện tập để mở khóa thêm trang phục mới!</p>
+            <div style="display: flex; gap: 10px; flex-shrink: 0;">
+                <button class="btn btn-pink" id="restart-btn">Thử lại</button>
+                <button class="btn btn-pink" id="death-menu-btn" style="border-color: #656a8a; color: #656a8a;">Giao diện chính</button>
+            </div>
+        </div>
+
+        <!-- Win Overlay -->
+        <div class="overlay hidden" id="win-overlay">
+            <h1 class="win-neon">VICTORY!</h1>
+            <p id="win-reward-desc">Chúc mừng! Bạn đã chinh phục hoàn hảo màn chơi!</p>
+            <div style="display: flex; gap: 10px; flex-shrink: 0;">
+                <button class="btn" id="replay-btn">Chơi lại</button>
+                <button class="btn btn-yellow" id="win-menu-btn">Giao diện chính</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="legend">Dùng chuột, phím SPACE hoặc phím mũi tên LÊN để thực hiện nhảy</div>
+
+    <script>
+        // --- ÂM THANH GAME (Web Audio API Synthesizer) ---
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+
+            playJump() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(600, now + 0.15);
+
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+
+            playCrash() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.linearRampToValueAtTime(60, now + 0.4);
+
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.4);
+            }
+
+            playCollect() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, now); // Note C5
+                osc.frequency.setValueAtTime(783.99, now + 0.08); // Note G5
+
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+
+            playWin() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50]; // Đô trưởng arpeggio
+                
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    const startTime = now + (idx * 0.08);
+
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, startTime);
+
+                    gain.gain.setValueAtTime(0.1, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.3);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(startTime);
+                    osc.stop(startTime + 0.3);
+                });
+            }
+        }
+
+        const sfx = new SoundEffects();
+
+        // --- CẤP ĐỘ MAP DỮ LIỆU ---
+        const levelMaps = [
+            // Map 1: Khởi Đầu Neon (Dễ) - Chiều dài: 5500 - Hệ số vàng: 10
+            {
+                length: 5500,
+                name: "Khởi Đầu Neon",
+                theme: "#00f2fe",
+                goldMultiplier: 10,
+                diamondRewardPerTenPercent: 1,
+                winBonus: { gold: 300, diamonds: 10 },
+                mapData: [
+                    { x: 700, type: 'spike' },
+                    { x: 1050, type: 'spike' },
+                    { x: 1350, type: 'spike' },
+                    { x: 1390, type: 'spike' }, // Gai đôi
+                    { x: 1650, y: 440, width: 120, height: 40, type: 'block' },
+                    { x: 1710, type: 'spike' }, 
+                    { x: 1950, type: 'pad' }, 
+                    { x: 2150, y: 320, width: 250, height: 40, type: 'block' },
+                    { x: 2240, y: 265, type: 'spike' },
+                    { x: 2550, type: 'spike' },
+                    { x: 2590, type: 'spike' },
+                    { x: 2900, y: 440, width: 150, height: 40, type: 'block' },
+                    { x: 3150, y: 340, width: 150, height: 40, type: 'block' },
+                    { x: 3400, y: 240, width: 150, height: 40, type: 'block' },
+                    { x: 3450, y: 185, type: 'spike' },
+                    { x: 3750, type: 'spike' },
+                    { x: 3900, type: 'pad' }, 
+                    { x: 4100, y: 380, width: 300, height: 40, type: 'block' },
+                    { x: 4200, y: 325, type: 'spike' },
+                    { x: 4600, type: 'spike' },
+                    { x: 4800, type: 'spike' },
+                    { x: 5100, type: 'spike' }
+                ]
+            },
+            // Map 2: Sóng Gai Nhọn (Trung bình) - Chiều dài: 6000 - Hệ số vàng: 20
+            {
+                length: 6000,
+                name: "Sóng Gai Nhọn",
+                theme: "#ff007f",
+                goldMultiplier: 20,
+                diamondRewardPerTenPercent: 2,
+                winBonus: { gold: 600, diamonds: 20 },
+                mapData: [
+                    { x: 600, type: 'spike' },
+                    { x: 900, type: 'spike' },
+                    { x: 940, type: 'spike' }, // Gai đôi
+                    { x: 1200, type: 'spike' },
+                    { x: 1500, type: 'spike' },
+                    { x: 1540, type: 'spike' },
+                    { x: 1580, type: 'spike' }, // Gai ba
+                    { x: 1850, y: 420, width: 180, height: 40, type: 'block' },
+                    { x: 1910, y: 365, type: 'spike' },
+                    { x: 2150, type: 'pad' },
+                    { x: 2350, type: 'spike' },
+                    { x: 2390, type: 'spike' },
+                    { x: 2650, y: 320, width: 220, height: 40, type: 'block' },
+                    { x: 2720, y: 265, type: 'spike' },
+                    { x: 2760, y: 265, type: 'spike' }, // Gai đôi trên block
+                    { x: 3100, type: 'spike' },
+                    { x: 3350, type: 'spike' },
+                    { x: 3390, type: 'spike' },
+                    { x: 3650, type: 'pad' },
+                    { x: 3900, y: 400, width: 300, height: 40, type: 'block' },
+                    { x: 4000, y: 345, type: 'spike' },
+                    { x: 4300, type: 'spike' },
+                    { x: 4340, type: 'spike' },
+                    { x: 4600, type: 'spike' },
+                    { x: 4640, type: 'spike' },
+                    { x: 4680, type: 'spike' }, // Cú vượt gai ba cuối màn
+                    { x: 5000, type: 'spike' },
+                    { x: 5300, type: 'spike' }
+                ]
+            },
+            // Map 3: Mê Cung Khối (Khó) - Chiều dài: 6500 - Hệ số vàng: 30
+            {
+                length: 6500,
+                name: "Mê Cung Khối",
+                theme: "#fffb00",
+                goldMultiplier: 30,
+                diamondRewardPerTenPercent: 3,
+                winBonus: { gold: 900, diamonds: 30 },
+                mapData: [
+                    { x: 600, y: 440, width: 200, height: 40, type: 'block' },
+                    { x: 900, y: 320, width: 200, height: 40, type: 'block' },
+                    { x: 970, y: 265, type: 'spike' }, // Gai hiểm trên không
+                    { x: 1200, type: 'spike' },
+                    { x: 1450, y: 440, width: 120, height: 40, type: 'block' },
+                    { x: 1700, y: 320, width: 120, height: 40, type: 'block' },
+                    { x: 1950, y: 200, width: 200, height: 40, type: 'block' },
+                    { x: 2010, y: 145, type: 'spike' }, // Cực cao
+                    { x: 2300, type: 'pad' },
+                    { x: 2600, y: 350, width: 150, height: 40, type: 'block' },
+                    { x: 2850, y: 440, width: 150, height: 40, type: 'block' },
+                    { x: 2900, y: 385, type: 'spike' },
+                    { x: 3150, type: 'spike' },
+                    { x: 3200, type: 'spike' },
+                    { x: 3450, type: 'pad' },
+                    { x: 3700, y: 300, width: 300, height: 40, type: 'block' },
+                    { x: 3800, y: 245, type: 'spike' },
+                    { x: 4100, type: 'spike' },
+                    { x: 4350, y: 440, width: 150, height: 40, type: 'block' },
+                    { x: 4600, y: 320, width: 150, height: 40, type: 'block' },
+                    { x: 4850, y: 200, width: 150, height: 40, type: 'block' },
+                    { x: 4900, y: 145, type: 'spike' },
+                    { x: 5200, type: 'spike' },
+                    { x: 5500, type: 'spike' },
+                    { x: 5540, type: 'spike' }
+                ]
+            },
+            // Map 4: Cực Hạn Vô Tận (Siêu khó) - Chiều dài: 7200 - Hệ số vàng: 40
+            {
+                length: 7200,
+                name: "Cực Hạn Vô Tận",
+                theme: "#39ff14",
+                goldMultiplier: 40,
+                diamondRewardPerTenPercent: 4,
+                winBonus: { gold: 1500, diamonds: 50 },
+                mapData: [
+                    { x: 600, type: 'spike' },
+                    { x: 800, type: 'pad' },
+                    { x: 1050, y: 350, width: 120, height: 40, type: 'block' },
+                    { x: 1100, y: 295, type: 'spike' },
+                    { x: 1350, type: 'spike' },
+                    { x: 1390, type: 'spike' },
+                    { x: 1650, type: 'spike' },
+                    { x: 1690, type: 'spike' },
+                    { x: 1730, type: 'spike' }, // Gai ba
+                    { x: 2000, y: 420, width: 250, height: 40, type: 'block' },
+                    { x: 2100, y: 365, type: 'spike' },
+                    { x: 2350, type: 'pad' },
+                    { x: 2550, y: 240, width: 200, height: 40, type: 'block' },
+                    { x: 2620, y: 185, type: 'spike' },
+                    { x: 2900, type: 'spike' },
+                    { x: 3100, type: 'spike' },
+                    { x: 3140, type: 'spike' },
+                    { x: 3400, y: 440, width: 150, height: 40, type: 'block' },
+                    { x: 3600, y: 320, width: 150, height: 40, type: 'block' },
+                    { x: 3800, y: 200, width: 150, height: 40, type: 'block' },
+                    { x: 3850, y: 145, type: 'spike' },
+                    { x: 4100, type: 'pad' },
+                    { x: 4300, y: 280, width: 300, height: 40, type: 'block' },
+                    { x: 4400, y: 225, type: 'spike' },
+                    { x: 4440, y: 225, type: 'spike' },
+                    { x: 4750, type: 'spike' },
+                    { x: 4790, type: 'spike' },
+                    { x: 5050, type: 'spike' },
+                    { x: 5300, y: 440, width: 200, height: 40, type: 'block' },
+                    { x: 5600, type: 'pad' },
+                    { x: 5850, y: 320, width: 250, height: 40, type: 'block' },
+                    { x: 5950, y: 265, type: 'spike' },
+                    { x: 6300, type: 'spike' },
+                    { x: 6340, type: 'spike' },
+                    { x: 6380, type: 'spike' },
+                    { x: 6700, type: 'spike' }
+                ]
+            }
+        ];
+
+        // --- CÀI ĐẶT GAME CHÍNH ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Độ phân giải ảo nội bộ
+        const V_WIDTH = 1280;
+        const V_HEIGHT = 720;
+        canvas.width = V_WIDTH;
+        canvas.height = V_HEIGHT;
+
+        // Trạng thái lưu trữ của phiên chơi
+        let currentMapIndex = 0;
+        let mapRecords = [0, 0, 0, 0];
+        let selectedSkin = 'cyan';
+        let userGold = 0;
+        let userDiamonds = 0;
+        let unlockedSkins = ['cyan']; // Skin mặc định đã mở khóa
+
+        // Dữ liệu bản đồ tự sáng tạo của người chơi
+        let customLevelLength = 6500;
+        let customLevelData = {}; // Key: col_row, Value: 'block' | 'spike' | 'pad' | null
+        let currentSelectedTool = 'block'; // Block mặc định trong Editor
+
+        // Danh sách Skin quà tặng & Giá cửa hàng
+        const skinsConfig = {
+            cyan: { color: '#00f2fe', eyeColor: '#0a0b10', unlocked: true },
+            green: { color: '#39ff14', eyeColor: '#0a0b10', unlocked: false, costType: 'gold', cost: 150, req: 30 },
+            pink: { color: '#ff007f', eyeColor: '#ffffff', unlocked: false, costType: 'diamonds', cost: 15, req: 60 },
+            yellow: { color: '#fffb00', eyeColor: '#0a0b10', unlocked: false, costType: 'diamonds', cost: 50, req: 100 }
+        };
+
+        // Hàm tải dữ liệu đã lưu
+        function loadPlayerData() {
+            try {
+                if (localStorage.getItem('gd_records')) {
+                    mapRecords = JSON.parse(localStorage.getItem('gd_records'));
+                }
+                if (localStorage.getItem('gd_gold')) {
+                    userGold = parseInt(localStorage.getItem('gd_gold'));
+                }
+                if (localStorage.getItem('gd_diamonds')) {
+                    userDiamonds = parseInt(localStorage.getItem('gd_diamonds'));
+                }
+                if (localStorage.getItem('gd_unlocked_skins')) {
+                    unlockedSkins = JSON.parse(localStorage.getItem('gd_unlocked_skins'));
+                    unlockedSkins.forEach(skin => {
+                        if (skinsConfig[skin]) skinsConfig[skin].unlocked = true;
+                    });
+                }
+                if (localStorage.getItem('gd_selected_skin')) {
+                    selectedSkin = localStorage.getItem('gd_selected_skin');
+                }
+                if (localStorage.getItem('gd_custom_level')) {
+                    customLevelData = JSON.parse(localStorage.getItem('gd_custom_level'));
+                }
+            } catch (e) {
+                console.log("Lỗi tải dữ liệu cũ: ", e);
+            }
+        }
+
+        // Hàm lưu dữ liệu vào bộ nhớ máy
+        function savePlayerData() {
+            try {
+                localStorage.setItem('gd_records', JSON.stringify(mapRecords));
+                localStorage.setItem('gd_gold', userGold.toString());
+                localStorage.setItem('gd_diamonds', userDiamonds.toString());
+                localStorage.setItem('gd_unlocked_skins', JSON.stringify(unlockedSkins));
+                localStorage.setItem('gd_selected_skin', selectedSkin);
+                localStorage.setItem('gd_custom_level', JSON.stringify(customLevelData));
+            } catch (e) {
+                console.log("Lỗi lưu trữ dữ liệu: ", e);
+            }
+        }
+
+        let gameState = 'MENU'; // MENU, PLAYING, GAMEOVER, WIN, EDITOR
+        let attempt = 1;
+        let progress = 0;
+        let cameraX = 0;
+
+        // Người chơi (Khối vuông)
+        const player = {
+            x: 150,
+            y: 450,
+            size: 55,
+            ySpeed: 0,
+            jumpForce: -16.5,
+            gravity: 0.95,
+            rotation: 0,
+            groundY: 530,
+            isGrounded: false,
+            trail: []
+        };
+
+        let obstacles = [];
+        let particles = [];
+        let keys = {};
+        let isScreenTouched = false;
+
+        function isJumpInputActive() {
+            return keys['Space'] || keys['ArrowUp'] || keys['KeyW'] || isScreenTouched;
+        }
+
+        // --- HÀM KHỞI TẠO BẢN ĐỒ ---
+        function initMap() {
+            if (currentMapIndex === -1) {
+                // Đang chơi thử bản đồ tự chế
+                compileCustomLevel();
+                return;
+            }
+
+            const currentLevel = levelMaps[currentMapIndex];
+            obstacles = currentLevel.mapData.map(item => {
+                if (item.type === 'spike') {
+                    return {
+                        x: item.x,
+                        y: item.y !== undefined ? item.y : player.groundY,
+                        width: 45,
+                        height: 48,
+                        type: 'spike'
+                    };
+                } else if (item.type === 'pad') {
+                    return {
+                        x: item.x,
+                        y: player.groundY - 15,
+                        width: 50,
+                        height: 15,
+                        type: 'pad'
+                    };
+                } else {
+                    return {
+                        x: item.x,
+                        y: item.y,
+                        width: item.width,
+                        height: item.height,
+                        type: 'block'
+                    };
+                }
+            });
+        }
+
+        // --- BIÊN DỊCH BẢN ĐỒ TỰ CHẾ SANG ĐỊNH DẠNG VẬT LÝ ---
+        function compileCustomLevel() {
+            obstacles = [];
+            // Khởi tạo map trống rồi đọc từ customLevelData
+            for (let key in customLevelData) {
+                const value = customLevelData[key];
+                if (!value) continue;
+
+                const parts = key.split('_');
+                const col = parseInt(parts[0]);
+                const row = parseInt(parts[1]);
+
+                // X của vật thể: mỗi ô lưới cách nhau 80px, cách điểm xuất phát 400px để người chơi lấy đà
+                const x = col * 80 + 400; 
+
+                if (value === 'spike') {
+                    obstacles.push({
+                        x: x,
+                        y: player.groundY,
+                        width: 45,
+                        height: 48,
+                        type: 'spike'
+                    });
+                } else if (value === 'pad') {
+                    obstacles.push({
+                        x: x,
+                        y: player.groundY - 15,
+                        width: 50,
+                        height: 15,
+                        type: 'pad'
+                    });
+                } else if (value === 'block') {
+                    // Trục Y của các tầng block: 
+                    // Row 0: Sát đất (Ground)
+                    // Row 1: Tầng thấp Y=440
+                    // Row 2: Tầng trung Y=320
+                    // Row 3: Tầng cao Y=200
+                    let y = player.groundY;
+                    if (row === 1) y = 440;
+                    else if (row === 2) y = 320;
+                    else if (row === 3) y = 200;
+
+                    obstacles.push({
+                        x: x,
+                        y: y,
+                        width: 80,
+                        height: 40,
+                        type: 'block'
+                    });
+                }
+            }
+        }
+
+        // Cập nhật giao diện tiền tệ lên màn hình và giải quyết triệt để lỗi không ẩn khóa
+        function updateCurrencyUI() {
+            document.getElementById('menu-gold').innerText = userGold;
+            document.getElementById('menu-diamonds').innerText = userDiamonds;
+            document.getElementById('hud-gold').innerText = userGold;
+            document.getElementById('hud-diamonds').innerText = userDiamonds;
+
+            // Cập nhật nút khóa/mở khóa trên kho skin giao diện
+            Object.keys(skinsConfig).forEach(skin => {
+                const config = skinsConfig[skin];
+                const itemEl = document.getElementById(`skin-${skin}-item`);
+                const lockEl = document.getElementById(`lock-${skin}`);
+                
+                if (itemEl) {
+                    if (config.unlocked) {
+                        itemEl.classList.remove('locked');
+                        if (lockEl) lockEl.classList.add('hidden'); // Sửa lỗi ẩn khóa khi được định nghĩa .hidden toàn cục
+                    } else {
+                        itemEl.classList.add('locked');
+                        if (lockEl) lockEl.classList.remove('hidden');
+                    }
+                }
+            });
+        }
+
+        // --- HỆ THỐNG SKIN & PHẦN THƯỞNG TIẾN TRÌNH TỰ ĐỘNG ---
+        function checkAutoUnlockSkins() {
+            const highestRecord = Math.max(...mapRecords);
+
+            // Mốc 30% -> Skin Lục Bảo tự động
+            if (highestRecord >= 30 && !skinsConfig.green.unlocked) {
+                skinsConfig.green.unlocked = true;
+                if (!unlockedSkins.includes('green')) unlockedSkins.push('green');
+            }
+
+            // Mốc 60% -> Skin Thạch Anh tự động
+            if (highestRecord >= 60 && !skinsConfig.pink.unlocked) {
+                skinsConfig.pink.unlocked = true;
+                if (!unlockedSkins.includes('pink')) unlockedSkins.push('pink');
+            }
+
+            // Mốc 100% -> Skin Hoàng Kim tự động
+            if (highestRecord >= 100 && !skinsConfig.yellow.unlocked) {
+                skinsConfig.yellow.unlocked = true;
+                if (!unlockedSkins.includes('yellow')) unlockedSkins.push('yellow');
+            }
+
+            savePlayerData();
+            updateCurrencyUI();
+        }
+
+        // --- TẠO HẠT HIỆU ỨNG (Particles) ---
+        function createExplosion(x, y, color) {
+            for (let i = 0; i < 30; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 15,
+                    vy: (Math.random() - 0.5) * 15,
+                    size: Math.random() * 6 + 4,
+                    color: color,
+                    alpha: 1,
+                    decay: Math.random() * 0.03 + 0.015,
+                    rotation: Math.random() * Math.PI * 2,
+                    rotSpeed: (Math.random() - 0.5) * 0.2
+                });
+            }
+        }
+
+        function createSpark(x, y) {
+            if (Math.random() > 0.4) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: -Math.random() * 6 - 2,
+                    vy: -Math.random() * 4,
+                    size: Math.random() * 3 + 2,
+                    color: skinsConfig[selectedSkin].color,
+                    alpha: 0.8,
+                    decay: 0.04
+                });
+            }
+        }
+
+        function createCelebration(x, y) {
+            const colors = ['#00f2fe', '#ff007f', '#39ff14', '#fffb00'];
+            for (let i = 0; i < 8; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 12,
+                    vy: -Math.random() * 12 - 5,
+                    size: Math.random() * 8 + 4,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    alpha: 1,
+                    decay: 0.02
+                });
+            }
+        }
+
+        // --- CẬP NHẬT TRẠNG THÁI GAME CHÍNH ---
+        function update() {
+            if (gameState !== 'PLAYING') {
+                updateParticles();
+                return;
+            }
+
+            // Lấy dữ liệu chiều dài màn chơi (nếu là map tự chế thì mặc định là 6500)
+            const levelLength = (currentMapIndex === -1) ? customLevelLength : levelMaps[currentMapIndex].length;
+
+            // Tốc độ di chuyển
+            const speed = 9;
+            player.x += speed;
+            cameraX = player.x - 200;
+
+            // Xử lý vệt sáng (Trail)
+            player.trail.push({ x: player.x + player.size/2, y: player.y + player.size/2 });
+            if (player.trail.length > 12) {
+                player.trail.shift();
+            }
+
+            // Áp dụng trọng lực
+            player.ySpeed += player.gravity;
+            player.y += player.ySpeed;
+
+            player.isGrounded = false;
+
+            // Kiểm tra va chạm sàn
+            if (player.y + player.size >= player.groundY) {
+                player.y = player.groundY - player.size;
+                player.ySpeed = 0;
+                player.isGrounded = true;
+            }
+
+            // Xử lý va chạm chướng ngại vật
+            for (let obs of obstacles) {
+                if (obs.type === 'block') {
+                    // Trượt trên gạch
+                    if (player.x + player.size > obs.x + 5 && 
+                        player.x < obs.x + obs.width - 5) {
+                        
+                        if (player.y + player.size >= obs.y && 
+                            player.y + player.size - player.ySpeed <= obs.y + 12) {
+                            player.y = obs.y - player.size;
+                            player.ySpeed = 0;
+                            player.isGrounded = true;
+                        }
+                    }
+
+                    // Đâm vào block
+                    if (player.x + player.size > obs.x && 
+                        player.x < obs.x + obs.width &&
+                        player.y + player.size > obs.y + 5 && 
+                        player.y < obs.y + obs.height - 5) {
+                        triggerDeath();
+                        return;
+                    }
+                } else if (obs.type === 'pad') {
+                    // Bệ nhảy
+                    if (player.x + player.size > obs.x &&
+                        player.x < obs.x + obs.width &&
+                        player.y + player.size >= obs.y - 15 && 
+                        player.y <= obs.y + obs.height) {
+                        
+                        player.ySpeed = -21.5; 
+                        player.isGrounded = false;
+                        sfx.playJump();
+                        createExplosion(obs.x + obs.width/2, obs.y, '#fffb00');
+                    }
+                } else if (obs.type === 'spike') {
+                    // Gai nhọn
+                    const spikeTop = obs.y - obs.height;
+                    const spikeBottom = obs.y;
+                    const paddingX = 10;
+                    const paddingY = 8;
+
+                    if (player.x + player.size > obs.x + paddingX &&
+                        player.x < obs.x + obs.width - paddingX &&
+                        player.y + player.size > spikeTop + paddingY &&
+                        player.y < spikeBottom) {
+                        triggerDeath();
+                        return;
+                    }
+                }
+            }
+
+            // Nhảy
+            if (isJumpInputActive() && player.isGrounded) {
+                player.ySpeed = player.jumpForce;
+                player.isGrounded = false;
+                sfx.playJump();
+            }
+
+            // Xoay khối vuông
+            if (player.isGrounded) {
+                let targetRot = Math.round(player.rotation / 90) * 90;
+                player.rotation += (targetRot - player.rotation) * 0.2;
+                createSpark(player.x, player.y + player.size);
+            } else {
+                player.rotation += 6;
+            }
+
+            // Tính % tiến độ
+            progress = Math.min(100, Math.floor((player.x / levelLength) * 100));
+            document.getElementById('percent-ui').innerText = progress + '%';
+            document.getElementById('progress-bar').style.width = progress + '%';
+
+            // Chỉ thưởng và lưu kỷ lục nếu KHÔNG phải map tự tạo (tránh gian lận)
+            if (currentMapIndex !== -1 && progress > mapRecords[currentMapIndex]) {
+                const oldRecord = mapRecords[currentMapIndex];
+                const diff = progress - oldRecord;
+
+                // Thưởng Vàng trực tiếp dựa theo hệ số của Map
+                const currentLevel = levelMaps[currentMapIndex];
+                const earnedGold = diff * currentLevel.goldMultiplier;
+                userGold += earnedGold;
+
+                // Thưởng Kim cương khi vượt qua mỗi mốc 10% mới
+                const crossedTens = Math.floor(progress / 10) - Math.floor(oldRecord / 10);
+                if (crossedTens > 0) {
+                    const diamondsAwarded = crossedTens * currentLevel.diamondRewardPerTenPercent;
+                    userDiamonds += diamondsAwarded;
+                    sfx.playCollect();
+                    createExplosion(player.x + player.size / 2, player.y + player.size / 2, '#00f2fe');
+                }
+                
+                mapRecords[currentMapIndex] = progress;
+                document.getElementById(`record-map-${currentMapIndex}`).innerText = `Kỷ lục: ${progress}%`;
+                
+                checkAutoUnlockSkins();
+                updateCurrencyUI();
+                savePlayerData();
+            }
+
+            // Thắng
+            if (player.x >= levelLength) {
+                triggerWin();
+            }
+
+            updateParticles();
+        }
+
+        // Phục vụ lấy mã màu từ tên CSS variable
+        function varColor(name) {
+            return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        }
+
+        // --- CẬP NHẬT CHUYỂN ĐỘNG HẠT BỤI ---
+        function updateParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx || 0;
+                p.y += p.vy || 0;
+                if (p.rotation !== undefined) p.rotation += p.rotSpeed || 0;
+                p.alpha -= p.decay;
+
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+        // --- THUA CUỘC ---
+        function triggerDeath() {
+            gameState = 'GAMEOVER';
+            sfx.playCrash();
+            
+            const currentSkinColor = skinsConfig[selectedSkin].color;
+            createExplosion(player.x + player.size/2, player.y + player.size/2, currentSkinColor);
+            
+            document.getElementById('death-percentage').innerText = progress;
+            document.getElementById('death-overlay').classList.remove('hidden');
+
+            if (currentMapIndex === -1) {
+                document.getElementById('death-reward-hint').innerText = "Thử nghiệm map tự chế! Đạt đến 100% để kiểm nghiệm độ mượt nhé!";
+            } else {
+                // Gợi ý mở khóa
+                const currentLevel = levelMaps[currentMapIndex];
+                let hint = `Mỗi 1% tiến độ ở Map này cho bạn +${currentLevel.goldMultiplier} Vàng 🪙!`;
+                const highest = Math.max(...mapRecords);
+                if (highest < 30) {
+                    hint += ` Đạt mốc 30% tổng hoặc tiêu 150 Vàng để mở khóa Skin Lục Bảo.`;
+                } else if (highest < 60) {
+                    hint += ` Đạt mốc 60% tổng hoặc tiêu 15 Kim cương để mở khóa Skin Thạch Anh.`;
+                } else if (highest < 100) {
+                    hint += ` Chinh phục 100% hoặc tiêu 50 Kim cương để sở hữu Skin Hoàng Kim tối thượng.`;
+                } else {
+                    hint = `Bạn đã hoàn tất bộ sưu tập Skins hoành tráng nhất!`;
+                }
+                document.getElementById('death-reward-hint').innerText = hint;
+            }
+        }
+
+        // --- CHIẾN THẮNG ---
+        function triggerWin() {
+            gameState = 'WIN';
+            sfx.playWin();
+
+            if (currentMapIndex === -1) {
+                document.getElementById('win-reward-desc').innerHTML = "Tuyệt đỉnh! Bản đồ tự chế của bạn hoạt động vô cùng trơn tru và hoàn hảo!";
+            } else {
+                const currentLevel = levelMaps[currentMapIndex];
+                const bonus = currentLevel.winBonus;
+
+                // Thưởng chiến thắng cực lớn
+                userGold += bonus.gold;
+                userDiamonds += bonus.diamonds;
+                
+                document.getElementById('win-reward-desc').innerHTML = `Chiến thắng rực rỡ! Nhận thêm phần thưởng lớn:<br><span style="color:var(--neon-yellow);">🪙 +${bonus.gold} Vàng</span> &nbsp;|&nbsp; <span style="color:var(--neon-cyan);">💎 +${bonus.diamonds} Kim cương</span>`;
+                
+                updateCurrencyUI();
+                savePlayerData();
+            }
+            
+            for (let i = 0; i < 5; i++) {
+                setTimeout(() => {
+                    createCelebration(cameraX + Math.random() * V_WIDTH, Math.random() * (V_HEIGHT - 300) + 100);
+                }, i * 400);
+            }
+
+            document.getElementById('win-overlay').classList.remove('hidden');
+        }
+
+        // --- VẼ ĐỒ HOẠ ---
+        function draw() {
+            ctx.clearRect(0, 0, V_WIDTH, V_HEIGHT);
+
+            // SỬA LỖI: Sửa dứt điểm lỗi crash do đọc thuộc tính của undefined khi ở chế độ tự tạo map (index = -1)
+            const currentThemeColor = (currentMapIndex === -1) ? varColor('--neon-purple') : levelMaps[currentMapIndex].theme;
+            const activeLength = (currentMapIndex === -1) ? customLevelLength : levelMaps[currentMapIndex].length;
+
+            // 1. Vẽ nền lưới Neon dọc và ngang
+            ctx.save();
+            ctx.translate(-cameraX, 0);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.025)';
+            ctx.lineWidth = 2;
+            let startGridX = Math.floor(cameraX / 80) * 80;
+            for (let x = startGridX; x < startGridX + V_WIDTH + 160; x += 80) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, player.groundY);
+                ctx.stroke();
+            }
+
+            for (let y = 0; y < player.groundY; y += 80) {
+                ctx.beginPath();
+                ctx.moveTo(cameraX, y);
+                ctx.lineTo(cameraX + V_WIDTH, y);
+                ctx.stroke();
+            }
+
+            // 2. Vẽ dải vạch Đích phát sáng
+            ctx.fillStyle = 'rgba(57, 255, 20, 0.08)';
+            ctx.fillRect(activeLength, 0, 100, player.groundY);
+            
+            ctx.strokeStyle = 'rgba(57, 255, 20, 0.8)';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#39ff14';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(activeLength, 0);
+            ctx.lineTo(activeLength, player.groundY);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // 3. Vẽ khối gạch, gai, lò xo
+            for (let obs of obstacles) {
+                if (obs.x + obs.width > cameraX - 100 && obs.x < cameraX + V_WIDTH + 100) {
+                    if (obs.type === 'spike') {
+                        // Vẽ Gai Tam Giác Neon
+                        ctx.shadowBlur = 8;
+                        ctx.shadowColor = '#ff007f';
+                        ctx.fillStyle = 'rgba(255, 0, 127, 0.25)';
+                        ctx.strokeStyle = '#ff007f';
+                        ctx.lineWidth = 3;
+
+                        ctx.beginPath();
+                        ctx.moveTo(obs.x, obs.y);
+                        ctx.lineTo(obs.x + obs.width / 2, obs.y - obs.height);
+                        ctx.lineTo(obs.x + obs.width, obs.y);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.stroke();
+                        ctx.shadowBlur = 0;
+
+                    } else if (obs.type === 'block') {
+                        // Vẽ Khối Gạch Neon
+                        ctx.shadowBlur = 6;
+                        ctx.shadowColor = currentThemeColor;
+                        ctx.fillStyle = '#0f111a';
+                        ctx.strokeStyle = currentThemeColor;
+                        ctx.lineWidth = 3;
+
+                        ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                        ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
+                        ctx.shadowBlur = 0;
+
+                    } else if (obs.type === 'pad') {
+                        // Vẽ bệ nhún lò xo
+                        ctx.shadowBlur = 10;
+                        ctx.shadowColor = '#fffb00';
+                        ctx.fillStyle = '#fffb00';
+                        ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                        ctx.shadowBlur = 0;
+                    }
+                }
+            }
+
+            const currentSkin = skinsConfig[selectedSkin];
+
+            // 4. Vẽ Vệt sáng phía sau (Trail)
+            if (gameState === 'PLAYING' && player.trail.length > 1) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(player.trail[0].x, player.trail[0].y);
+                for (let i = 1; i < player.trail.length; i++) {
+                    ctx.lineTo(player.trail[i].x, player.trail[i].y);
+                }
+                ctx.strokeStyle = currentSkin.color + "55";
+                ctx.lineWidth = player.size / 2;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 5. Vẽ Hạt bụi lung linh
+            for (let p of particles) {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                
+                if (p.rotation !== undefined) {
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rotation);
+                    ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size);
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // 6. Vẽ người chơi
+            if (gameState === 'PLAYING') {
+                ctx.save();
+                ctx.translate(player.x + player.size / 2, player.y + player.size / 2);
+                ctx.rotate((player.rotation * Math.PI) / 180);
+                
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = currentSkin.color;
+                
+                ctx.fillStyle = currentSkin.color;
+                ctx.fillRect(-player.size / 2, -player.size / 2, player.size, player.size);
+                
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(-player.size / 2 + 3, -player.size / 2 + 3, player.size - 6, player.size - 6);
+                
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = currentSkin.eyeColor;
+                ctx.fillRect(4, -16, 12, 12);
+                ctx.fillRect(4, 4, 12, 12);
+                
+                ctx.restore();
+            }
+
+            ctx.restore();
+
+            // 7. Vẽ Mặt đất
+            ctx.fillStyle = '#07080c';
+            ctx.fillRect(0, player.groundY, V_WIDTH, V_HEIGHT - player.groundY);
+
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = currentThemeColor;
+            ctx.strokeStyle = currentThemeColor;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, player.groundY);
+            ctx.lineTo(V_WIDTH, player.groundY);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        // --- CÀI ĐẶT ĐIỀU KHIỂN CHƠI GAME ---
+        window.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            if (e.code === 'Space' || e.code === 'ArrowUp') {
+                e.preventDefault();
+                if (gameState === 'PLAYING' && player.isGrounded) {
+                    player.ySpeed = player.jumpForce;
+                    player.isGrounded = false;
+                    sfx.playJump();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        const triggerJumpInput = (active) => {
+            isScreenTouched = active;
+            if (active && gameState === 'PLAYING' && player.isGrounded) {
+                player.ySpeed = player.jumpForce;
+                player.isGrounded = false;
+                sfx.playJump();
+            }
+        };
+
+        canvas.addEventListener('mousedown', () => triggerJumpInput(true));
+        window.addEventListener('mouseup', () => triggerJumpInput(false));
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            triggerJumpInput(true);
+        }, { passive: false });
+        
+        window.addEventListener('touchend', () => triggerJumpInput(false));
+
+        // --- KHỞI TẠO LẠI TRẬN ---
+        function resetGame() {
+            player.x = 150;
+            player.y = player.groundY - player.size;
+            player.ySpeed = 0;
+            player.rotation = 0;
+            player.isGrounded = true;
+            player.trail = [];
+            cameraX = 0;
+            progress = 0;
+            particles = [];
+            initMap();
+            
+            document.getElementById('attempt-ui').innerText = 'Lượt chơi: ' + attempt;
+            document.getElementById('percent-ui').innerText = '0%';
+            document.getElementById('progress-bar').style.width = '0%';
+            updateCurrencyUI();
+        }
+
+        // --- CHUYỂN GIAO DIỆN VỀ MENU CHÍNH ---
+        function goToMenu() {
+            gameState = 'MENU';
+            document.getElementById('game-hud').classList.add('hidden');
+            document.getElementById('progress-container').classList.add('hidden');
+            document.getElementById('btn-back-menu').classList.add('hidden');
+            
+            document.getElementById('death-overlay').classList.add('hidden');
+            document.getElementById('win-overlay').classList.add('hidden');
+            document.getElementById('editor-screen').classList.add('hidden');
+            document.getElementById('menu-screen').classList.remove('hidden');
+
+            updateCurrencyUI();
+        }
+
+        function startGameFromMenu() {
+            gameState = 'PLAYING';
+            attempt = 1;
+            
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('editor-screen').classList.add('hidden');
+            document.getElementById('game-hud').classList.remove('hidden');
+            document.getElementById('progress-container').classList.remove('hidden');
+            document.getElementById('btn-back-menu').classList.remove('hidden');
+            
+            resetGame();
+        }
+
+        // --- HỆ THỐNG TRÌNH THIẾT KẾ BẢN ĐỒ (LEVEL EDITOR) ---
+        
+        const gridColumns = 70; // 70 cột x 80px = 5600px chiều dài map
+        const gridRows = 4; // 4 tầng độ cao khác nhau
+
+        // Tạo lưới vẽ trong Editor
+        function buildEditorUI() {
+            const gridEl = document.getElementById('editor-grid');
+            gridEl.innerHTML = '';
+
+            // SỬA LỖI: Sửa hoàn chỉnh vòng lặp c lồng bên dưới để không bị lặp vô hạn hay lỗi gán biến toàn cục
+            for (let r = gridRows - 1; r >= 0; r--) {
+                for (let c = 0; c < gridColumns; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'editor-cell';
+                    cell.setAttribute('data-col', c);
+                    cell.setAttribute('data-row', r);
+
+                    const key = `${c}_${r}`;
+                    if (customLevelData[key]) {
+                        cell.classList.add(customLevelData[key]);
+                    }
+
+                    // Sự kiện nhấp để đặt/xóa vật thể
+                    cell.addEventListener('click', () => {
+                        handleCellInteraction(cell, c, r);
+                    });
+
+                    gridEl.appendChild(cell);
+                }
+            }
+        }
+
+        // Xử lý tương tác vẽ hoặc xóa ô lưới
+        function handleCellInteraction(cell, col, row) {
+            const key = `${col}_${row}`;
+            
+            if (currentSelectedTool === 'erase') {
+                // Xóa vật thể
+                if (customLevelData[key]) {
+                    cell.classList.remove('block', 'spike', 'pad');
+                    delete customLevelData[key];
+                }
+            } else {
+                // Đặt vật thể mới (Ghi đè vật thể cũ nếu có)
+                cell.className = 'editor-cell'; // Reset class
+                cell.classList.add(currentSelectedTool);
+                customLevelData[key] = currentSelectedTool;
+                sfx.playCollect(); // Âm thanh vui tai khi đặt khối
+            }
+
+            savePlayerData(); // Tự động lưu thiết kế của bạn
+        }
+
+        // --- ĐIỀU HƯỚNG SỰ KIỆN GIAO DIỆN ---
+        
+        // Nút mở Không gian Sáng tạo
+        document.getElementById('btn-go-editor').addEventListener('click', () => {
+            sfx.init();
+            gameState = 'EDITOR';
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('editor-screen').classList.remove('hidden');
+            buildEditorUI();
+        });
+
+        // Chọn Tool đặt vật phẩm trong Editor
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentSelectedTool = btn.getAttribute('data-tool');
+            });
+        });
+
+        // Xóa sạch toàn bộ lưới Editor
+        document.getElementById('btn-editor-clear').addEventListener('click', () => {
+            customLevelData = {};
+            savePlayerData();
+            buildEditorUI();
+        });
+
+        // Chạy thử map tự chế
+        document.getElementById('btn-editor-play').addEventListener('click', () => {
+            currentMapIndex = -1; // -1 ký hiệu cho Map Tự Sáng Tạo
+            startGameFromMenu();
+        });
+
+        // Thoát Editor về Trang Chủ
+        document.getElementById('btn-editor-back').addEventListener('click', () => {
+            goToMenu();
+        });
+
+        // Chọn Map tại Menu chính
+        document.querySelectorAll('.level-card').forEach(card => {
+            card.addEventListener('click', (e) => {
+                document.querySelectorAll('.level-card').forEach(c => c.classList.remove('active'));
+                card.classList.add('active');
+                currentMapIndex = parseInt(card.getAttribute('data-map'));
+            });
+        });
+
+        // Chọn hoặc Mua Skin cửa hàng
+        document.querySelectorAll('.skin-item').forEach(item => {
+            item.addEventListener('click', () => {
+                const skinName = item.getAttribute('data-skin');
+                const config = skinsConfig[skinName];
+
+                if (config.unlocked) {
+                    // Đã mở khóa -> Chọn skin
+                    document.querySelectorAll('.skin-item').forEach(s => s.classList.remove('selected'));
+                    item.classList.add('selected');
+                    selectedSkin = skinName;
+                    savePlayerData();
+                } else {
+                    // Chưa mở khóa -> Thực hiện mua hàng bằng Vàng hoặc Kim cương!
+                    let canAfford = false;
+                    if (config.costType === 'gold' && userGold >= config.cost) {
+                        userGold -= config.cost;
+                        canAfford = true;
+                    } else if (config.costType === 'diamonds' && userDiamonds >= config.cost) {
+                        userDiamonds -= config.cost;
+                        canAfford = true;
+                    }
+
+                    if (canAfford) {
+                        config.unlocked = true;
+                        if (!unlockedSkins.includes(skinName)) unlockedSkins.push(skinName);
+                        
+                        document.querySelectorAll('.skin-item').forEach(s => s.classList.remove('selected'));
+                        item.classList.add('selected');
+                        selectedSkin = skinName;
+
+                        sfx.playCollect(); // Âm thanh thành công
+                        createExplosion(V_WIDTH / 2, V_HEIGHT / 2, config.color);
+                        updateCurrencyUI();
+                        savePlayerData();
+                    }
+                }
+            });
+        });
+
+        // Nút Bắt Đầu Chơi map chính thức từ Trang Chủ
+        document.getElementById('btn-play-game').addEventListener('click', () => {
+            sfx.init();
+            startGameFromMenu();
+        });
+
+        // Nút Quay Về khi đang chơi
+        document.getElementById('btn-back-menu').addEventListener('click', () => {
+            if (currentMapIndex === -1) {
+                // SỬA LỖI: Đang chơi thử map tự chế thì thoát về màn hình Editor thay vì Trang chủ
+                gameState = 'EDITOR';
+                document.getElementById('game-hud').classList.add('hidden');
+                document.getElementById('progress-container').classList.add('hidden');
+                document.getElementById('btn-back-menu').classList.add('hidden');
+                document.getElementById('editor-screen').classList.remove('hidden');
+            } else {
+                goToMenu();
+            }
+        });
+
+        // Nút Thử Lại
+        document.getElementById('restart-btn').addEventListener('click', () => {
+            attempt++;
+            document.getElementById('death-overlay').classList.add('hidden');
+            gameState = 'PLAYING';
+            resetGame();
+        });
+
+        // Quay lại Trang Chủ khi thua/thắng
+        document.getElementById('death-menu-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (currentMapIndex === -1) {
+                // Nếu đang chơi thử map tự chế, quay lại Editor
+                gameState = 'EDITOR';
+                document.getElementById('game-hud').classList.add('hidden');
+                document.getElementById('progress-container').classList.add('hidden');
+                document.getElementById('btn-back-menu').classList.add('hidden');
+                document.getElementById('death-overlay').classList.add('hidden');
+                document.getElementById('editor-screen').classList.remove('hidden');
+            } else {
+                goToMenu();
+            }
+        });
+        document.getElementById('win-menu-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (currentMapIndex === -1) {
+                gameState = 'EDITOR';
+                document.getElementById('game-hud').classList.add('hidden');
+                document.getElementById('progress-container').classList.add('hidden');
+                document.getElementById('btn-back-menu').classList.add('hidden');
+                document.getElementById('win-overlay').classList.add('hidden');
+                document.getElementById('editor-screen').classList.remove('hidden');
+            } else {
+                goToMenu();
+            }
+        });
+
+        // Chơi lại khi thắng
+        document.getElementById('replay-btn').addEventListener('click', () => {
+            attempt = 1;
+            document.getElementById('win-overlay').classList.add('hidden');
+            gameState = 'PLAYING';
+            resetGame();
+        });
+
+        // Bật/Tắt âm thanh
+        const audioBtn = document.getElementById('audio-toggle');
+        const speakerIcon = document.getElementById('speaker-icon');
+        
+        audioBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            sfx.enabled = !sfx.enabled;
+            if (sfx.enabled) {
+                speakerIcon.innerHTML = `
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                `;
+                sfx.init();
+            } else {
+                speakerIcon.innerHTML = `
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                `;
+            }
+        });
+
+        // --- VÒNG LẶP CHÍNH ---
+        function mainLoop() {
+            update();
+            draw();
+            requestAnimationFrame(mainLoop);
+        }
+
+        window.onload = function() {
+            loadPlayerData();  // Tải dữ liệu cũ nếu có
+            initMap();
+            updateCurrencyUI();
+            
+            // Cập nhật kỷ lục hiển thị lên các màn chơi ở Menu
+            for (let i = 0; i < 4; i++) {
+                document.getElementById(`record-map-${i}`).innerText = `Kỷ lục: ${mapRecords[i]}%`;
+            }
+            
+            // Chọn đúng Skin hiện hành
+            document.querySelectorAll('.skin-item').forEach(item => {
+                if (item.getAttribute('data-skin') === selectedSkin) {
+                    document.querySelectorAll('.skin-item').forEach(s => s.classList.remove('selected'));
+                    item.classList.add('selected');
+                }
+            });
+
+            checkAutoUnlockSkins();
+            mainLoop();
+        };
+    </script>
+</body>
+</html>
